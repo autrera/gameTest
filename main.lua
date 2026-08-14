@@ -207,6 +207,15 @@ function love.load()
 	shieldWaveLineWidth = 4
 	shieldWaves = {}
 
+	distortionFieldUnlocked = false
+	distortionFieldLevel = 0
+	distortionFieldRadius = shieldWaveMaxRadius
+	distortionFieldSlowBase = 0.08
+	distortionFieldSlowStep = 0.04
+	distortionFieldSpecialMultiplier = 0.5
+	distortionFieldColor = { 0.7, 0.35, 0.95 }
+	distortionFieldAlpha = 0.12
+
 	missilesUnlocked = false
 	missileLevel = 0
 	missiles = {}
@@ -353,6 +362,20 @@ function love.load()
 			end,
 		},
 		{
+			name = "Distortion Field",
+			description = "Unlock / slows enemies inside field",
+			level = 0,
+			maxLevel = 5,
+			apply = function()
+				if not distortionFieldUnlocked then
+					distortionFieldUnlocked = true
+					distortionFieldLevel = 1
+				else
+					distortionFieldLevel = distortionFieldLevel + 1
+				end
+			end,
+		},
+		{
 			name = "Energy Blade",
 			description = "Unlock / +1 damage",
 			level = 0,
@@ -435,6 +458,9 @@ function resetGame()
 	shieldWaveLevel = 0
 	shieldWaveCooldown = 0
 	shieldWaves = {}
+
+	distortionFieldUnlocked = false
+	distortionFieldLevel = 0
 
 	missilesUnlocked = false
 	missileLevel = 0
@@ -881,6 +907,16 @@ function love.update(dt)
 				local invLen = 1 / math.sqrt(lenSq)
 				dirX = dirX * invLen
 				dirY = dirY * invLen
+			end
+			if distortionFieldUnlocked then
+				local fieldRadius = distortionFieldRadius + enemy.size / 2
+				if distSq(enemy.x, enemy.y, player.x, player.y) <= fieldRadius * fieldRadius then
+					local slow = distortionFieldSlowBase + (distortionFieldLevel - 1) * distortionFieldSlowStep
+					if enemy.isSpecial then
+						slow = slow * distortionFieldSpecialMultiplier
+					end
+					speed = speed * math.max(0, 1 - slow)
+				end
 			end
 			enemy.x = enemy.x + dirX * speed * dt
 			enemy.y = enemy.y + dirY * speed * dt
@@ -1384,6 +1420,8 @@ local function getUpgradeAccent(name)
 		return { 1.0, 0.62, 0.22 }
 	elseif name == "Shield Wave" then
 		return { 0.35, 0.72, 1.0 }
+	elseif name == "Distortion Field" then
+		return { 0.7, 0.35, 0.95 }
 	elseif name == "Vitality" then
 		return { 0.35, 0.92, 0.55 }
 	elseif name == "Energy Blade" then
@@ -1403,6 +1441,8 @@ local function getWeaponIcon(name)
 		return "missiles"
 	elseif name == "Shield Wave" then
 		return "shield"
+	elseif name == "Distortion Field" then
+		return "distortion"
 	elseif name == "Energy Blade" then
 		return "blade"
 	end
@@ -1483,6 +1523,8 @@ local function getWeaponCooldown(name)
 		return math.max(missileCooldown, 0), missileSpawnInterval
 	elseif name == "Shield Wave" then
 		return math.max(shieldWaveCooldown, 0), getShieldWaveCooldown()
+	elseif name == "Distortion Field" then
+		return 0, 1
 	elseif name == "Energy Blade" then
 		return math.max(energyBladeCooldown, 0), energyBladeCooldownInterval
 	end
@@ -1634,6 +1676,11 @@ local function drawWeaponGlyph(icon, cx, cy, color)
 		love.graphics.circle("line", cx, cy, 7)
 		love.graphics.circle("line", cx, cy, 3.5)
 		love.graphics.setLineWidth(1)
+	elseif icon == "distortion" then
+		love.graphics.setLineWidth(2)
+		love.graphics.circle("line", cx, cy, 8)
+		love.graphics.arc("line", cx, cy, 4, 0.4, 2.7)
+		love.graphics.setLineWidth(1)
 	elseif icon == "blade" then
 		love.graphics.setLineWidth(3)
 		love.graphics.arc("line", cx, cy, 8, -0.9, 0.9)
@@ -1723,6 +1770,16 @@ local function drawHUD()
 			level = up.level,
 			maxLevel = up.maxLevel,
 			stat = "PUSH " .. shieldWavePushbackForce .. "   ·   R " .. shieldWaveMaxRadius,
+		})
+	end
+	if distortionFieldUnlocked then
+		local up = getUpgradeByName("Distortion Field")
+		local slow = distortionFieldSlowBase + (distortionFieldLevel - 1) * distortionFieldSlowStep
+		table.insert(owned, {
+			name = "Distortion Field",
+			level = up.level,
+			maxLevel = up.maxLevel,
+			stat = "SLOW " .. math.floor(slow * 100) .. "%   ·   R " .. distortionFieldRadius,
 		})
 	end
 	if energyBladeUnlocked then
@@ -2090,6 +2147,20 @@ function love.draw()
 	end
 
 	drawWorldBackdrop()
+
+	if distortionFieldUnlocked then
+		local screenX = player.x - camera.x
+		local screenY = player.y - camera.y
+		local c = distortionFieldColor
+		love.graphics.setColor(c[1], c[2], c[3], distortionFieldAlpha * 0.4)
+		love.graphics.circle("fill", screenX, screenY, distortionFieldRadius)
+		love.graphics.setColor(c[1], c[2], c[3], distortionFieldAlpha)
+		love.graphics.setLineWidth(2)
+		love.graphics.circle("line", screenX, screenY, distortionFieldRadius)
+		love.graphics.setLineWidth(1)
+		love.graphics.setColor(c[1], c[2], c[3], distortionFieldAlpha * 0.65)
+		love.graphics.circle("line", screenX, screenY, distortionFieldRadius * 0.94)
+	end
 
 	love.graphics.setColor(1, 1, 1)
 	love.graphics.rectangle(
