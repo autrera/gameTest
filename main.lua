@@ -210,8 +210,8 @@ function love.load()
 	distortionFieldUnlocked = false
 	distortionFieldLevel = 0
 	distortionFieldRadius = shieldWaveMaxRadius
-	distortionFieldSlowBase = 0.08
-	distortionFieldSlowStep = 0.04
+	distortionFieldSlowBase = 0.2
+	distortionFieldSlowStep = 0.4
 	distortionFieldSpecialMultiplier = 0.5
 	distortionFieldColor = { 0.7, 0.35, 0.95 }
 	distortionFieldAlpha = 0.12
@@ -1557,7 +1557,15 @@ local function drawCooldownBar(x, y, w, h, ratio, accent, ready)
 	elseif ratio > 0 then
 		local fw = (w - pad * 2) * ratio
 		if fw > 1 then
-			drawGradientRounded(x + pad, y + pad, fw, h - pad * 2, math.max(2, h / 2 - pad), accent, mixColor(accent, { 0.12, 0.2, 0.4 }, 0.55))
+			drawGradientRounded(
+				x + pad,
+				y + pad,
+				fw,
+				h - pad * 2,
+				math.max(2, h / 2 - pad),
+				accent,
+				mixColor(accent, { 0.12, 0.2, 0.4 }, 0.55)
+			)
 		end
 	end
 end
@@ -1818,7 +1826,13 @@ local function drawHUD()
 		love.graphics.setFont(font20)
 		love.graphics.setColor(1, 1, 1, 1)
 		love.graphics.print(entry.name, ax + 60, ry + 3)
-		drawTextRight("LV " .. entry.level .. "/" .. entry.maxLevel, font16, ax + panelW - 14, ry + 7, { 0.6, 0.66, 0.76, 1 })
+		drawTextRight(
+			"LV " .. entry.level .. "/" .. entry.maxLevel,
+			font16,
+			ax + panelW - 14,
+			ry + 7,
+			{ 0.6, 0.66, 0.76, 1 }
+		)
 
 		love.graphics.setFont(font16)
 		love.graphics.setColor(0.62, 0.68, 0.78, 1)
@@ -1967,10 +1981,20 @@ local function drawLevelUpOverlay()
 		love.graphics.circle("fill", cardX + 22, cardY + LEVELUP_CARD_H - 18, 11)
 		love.graphics.setColor(1, 1, 1, selected and 0.95 or 0.6)
 		local numTxt = tostring(i)
-		love.graphics.print(numTxt, cardX + 22 - font18:getWidth(numTxt) / 2, cardY + LEVELUP_CARD_H - 18 - font18:getHeight() / 2)
+		love.graphics.print(
+			numTxt,
+			cardX + 22 - font18:getWidth(numTxt) / 2,
+			cardY + LEVELUP_CARD_H - 18 - font18:getHeight() / 2
+		)
 	end
 
-	drawTextCentered("PRESS 1 / 2 / 3  ·  ARROWS + ENTER  ·  GAMEPAD A", font16, window_width / 2, startY + LEVELUP_CARD_H + 26, { 0.5, 0.55, 0.65, 1 })
+	drawTextCentered(
+		"PRESS 1 / 2 / 3  ·  ARROWS + ENTER  ·  GAMEPAD A",
+		font16,
+		window_width / 2,
+		startY + LEVELUP_CARD_H + 26,
+		{ 0.5, 0.55, 0.65, 1 }
+	)
 end
 
 -- ---------------------------------------------------------------
@@ -2000,7 +2024,12 @@ local function drawPauseOverlay()
 	drawTextCentered("PAUSED", font48, window_width / 2, panelY + 36, { 1, 1, 1, 1 })
 	drawGradientRounded(window_width / 2 - 60, panelY + 94, 120, 4, 2, UI_ACCENT, UI_XP)
 
-	local summary = "TIME " .. formatPlayTime(sessionTimer) .. "   ·   LEVEL " .. player.level .. "   ·   KILLS " .. totalKills
+	local summary = "TIME "
+		.. formatPlayTime(sessionTimer)
+		.. "   ·   LEVEL "
+		.. player.level
+		.. "   ·   KILLS "
+		.. totalKills
 	drawTextCentered(summary, font16, window_width / 2, panelY + 112, { 0.55, 0.6, 0.7, 1 })
 
 	for i, option in ipairs(pauseOptions) do
@@ -2015,7 +2044,13 @@ local function drawPauseOverlay()
 		drawMenuButton(itemX, itemY, itemW, itemH, option, font24, i == pauseSelectedOption, acc)
 	end
 
-	drawTextCentered("ARROWS / D-PAD TO NAVIGATE  ·  ENTER / A TO SELECT", font16, window_width / 2, panelY + PAUSE_PANEL_H - 34, { 0.5, 0.55, 0.65, 1 })
+	drawTextCentered(
+		"ARROWS / D-PAD TO NAVIGATE  ·  ENTER / A TO SELECT",
+		font16,
+		window_width / 2,
+		panelY + PAUSE_PANEL_H - 34,
+		{ 0.5, 0.55, 0.65, 1 }
+	)
 end
 
 -- ---------------------------------------------------------------
@@ -2040,7 +2075,15 @@ local function drawGameOverOverlay()
 	drawVignette(0.6)
 
 	local panelX, panelY, itemW, itemH, gap, startY = getGameOverMenuLayout()
-	drawPanel(panelX, panelY, GAMEOVER_PANEL_W, GAMEOVER_PANEL_H, 18, { 0.05, 0.04, 0.08, 0.94 }, { 1, 0.35, 0.4, 0.35 })
+	drawPanel(
+		panelX,
+		panelY,
+		GAMEOVER_PANEL_W,
+		GAMEOVER_PANEL_H,
+		18,
+		{ 0.05, 0.04, 0.08, 0.94 },
+		{ 1, 0.35, 0.4, 0.35 }
+	)
 
 	drawTextCentered("GAME OVER", font48, window_width / 2, panelY + 36, { 1, 0.35, 0.4, 1 })
 	drawGradientRounded(window_width / 2 - 60, panelY + 94, 120, 4, 2, { 1.0, 0.3, 0.36 }, { 0.6, 0.1, 0.2 })
@@ -2070,7 +2113,13 @@ local function drawGameOverOverlay()
 		drawMenuButton(itemX, itemY, itemW, itemH, option, font24, i == gameOverSelectedOption, acc)
 	end
 
-	drawTextCentered("ARROWS / D-PAD TO NAVIGATE  ·  ENTER / A TO SELECT", font16, window_width / 2, panelY + GAMEOVER_PANEL_H - 34, { 0.5, 0.55, 0.65, 1 })
+	drawTextCentered(
+		"ARROWS / D-PAD TO NAVIGATE  ·  ENTER / A TO SELECT",
+		font16,
+		window_width / 2,
+		panelY + GAMEOVER_PANEL_H - 34,
+		{ 0.5, 0.55, 0.65, 1 }
+	)
 end
 
 -- ---------------------------------------------------------------
@@ -2105,7 +2154,13 @@ local function drawTitleScreen()
 	love.graphics.print(titleText, window_width / 2 - tw / 2, ty)
 	drawGradientRounded(window_width / 2 - 110, ty + 74, 220, 4, 2, UI_ACCENT, UI_XP)
 
-	drawTextCentered("TOP-DOWN AUTO-SHOOTER  ·  SURVIVE THE SWARM", font18, window_width / 2, ty + 96, { 0.6, 0.66, 0.76, 1 })
+	drawTextCentered(
+		"TOP-DOWN AUTO-SHOOTER  ·  SURVIVE THE SWARM",
+		font18,
+		window_width / 2,
+		ty + 96,
+		{ 0.6, 0.66, 0.76, 1 }
+	)
 
 	local itemW, itemH, gap, startY = getTitleMenuLayout()
 	for i, option in ipairs(titleOptions) do
@@ -2116,7 +2171,13 @@ local function drawTitleScreen()
 	end
 
 	local pulse = 0.45 + 0.25 * math.sin(titleTime * 2.5)
-	drawTextCentered("ARROWS / W-S / D-PAD TO NAVIGATE  ·  ENTER / A TO START  ·  ESC TO QUIT", font16, window_width / 2, window_height * 0.78, { 0.7, 0.78, 0.9, pulse })
+	drawTextCentered(
+		"ARROWS / W-S / D-PAD TO NAVIGATE  ·  ENTER / A TO START  ·  ESC TO QUIT",
+		font16,
+		window_width / 2,
+		window_height * 0.78,
+		{ 0.7, 0.78, 0.9, pulse }
+	)
 	drawTextCentered("v1.0  ·  LÖVE 2D", font16, window_width / 2, window_height - 40, { 0.4, 0.44, 0.54, 1 })
 end
 
@@ -2519,12 +2580,7 @@ function love.mousepressed(x, y, button)
 		local startX, startY = getLevelUpLayout()
 		for i = 1, #levelUpChoices do
 			local cardX = startX + (i - 1) * (LEVELUP_CARD_W + LEVELUP_CARD_GAP)
-			if
-				x >= cardX
-				and x <= cardX + LEVELUP_CARD_W
-				and y >= startY
-				and y <= startY + LEVELUP_CARD_H
-			then
+			if x >= cardX and x <= cardX + LEVELUP_CARD_W and y >= startY and y <= startY + LEVELUP_CARD_H then
 				selectUpgrade(i)
 				return
 			end
