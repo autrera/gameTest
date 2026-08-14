@@ -219,6 +219,22 @@ function love.load()
 	missileMaxSpeed = 500
 	updateMissileRange()
 
+	-- Energy Blade: close-range auto slash. Swings right first, then left after
+	-- a brief delay. Needs no nearby enemy to trigger. Range is half the Shield
+	-- Wave radius. All timings/range/damage are tunable here.
+	energyBladeUnlocked = false
+	energyBladeLevel = 0
+	energyBladeCooldown = 0
+	energyBladeCooldownInterval = 1.0 -- seconds between right+left combos
+	energyBladeDamageBase = 1 -- damage at level 1; each level adds +1
+	energyBladeRange = shieldWaveMaxRadius / 2
+	energyBladeArc = math.pi * 0.9 -- total width of each slash arc (radians)
+	energyBladeSlashDelay = 0.15 -- delay between the right and left swings
+	energyBladeVisualDuration = 0.22
+	energyBladeColor = { 0.2, 1.0, 0.35 }
+	energyBladeSlashes = {}
+	energyBladePendingSlash = nil
+
 	explosions = {}
 
 	laserGunUnlocked = false
@@ -335,6 +351,20 @@ function love.load()
 				end
 			end,
 		},
+		{
+			name = "Energy Blade",
+			description = "Unlock / +1 damage",
+			level = 0,
+			maxLevel = 5,
+			apply = function()
+				if not energyBladeUnlocked then
+					energyBladeUnlocked = true
+					energyBladeLevel = 1
+				else
+					energyBladeLevel = energyBladeLevel + 1
+				end
+			end,
+		},
 	}
 
 	healthUpgrade = {
@@ -407,6 +437,12 @@ function resetGame()
 
 	missilesUnlocked = false
 	missileLevel = 0
+
+	energyBladeUnlocked = false
+	energyBladeLevel = 0
+	energyBladeCooldown = 0
+	energyBladeSlashes = {}
+	energyBladePendingSlash = nil
 
 	laserGunUnlocked = false
 	laserGunLevel = 0
@@ -682,6 +718,41 @@ function explodeMissile(x, y)
 			end
 		end
 	end
+end
+
+-- Performs one Energy Blade swing on the given side ("right" or "left"),
+-- damaging every live enemy inside the arc, and spawns the slash visual.
+function energyBladeSlash(side)
+	local facing = side == "right" and 0 or math.pi
+	local halfArc = energyBladeArc / 2
+	local damage = energyBladeDamageBase + (energyBladeLevel - 1)
+
+	local nearby = getNearbyEnemies(player.x, player.y, energyBladeRange + enemySize)
+	for _, enemy in ipairs(nearby) do
+		if not enemy.dead and enemy.hp > 0 then
+			local dx = enemy.x - player.x
+			local dy = enemy.y - player.y
+			local reach = energyBladeRange + enemy.size / 2
+			if dx * dx + dy * dy <= reach * reach then
+				local angle = math.atan2(dy, dx)
+				local diff = math.abs((angle - facing + math.pi) % (2 * math.pi) - math.pi)
+				if diff <= halfArc then
+					enemy.hp = enemy.hp - damage
+					if enemy.hp <= 0 then
+						killEnemy(enemy)
+					end
+				end
+			end
+		end
+	end
+
+	table.insert(energyBladeSlashes, {
+		x = player.x,
+		y = player.y,
+		facing = facing,
+		age = 0,
+		duration = energyBladeVisualDuration,
+	})
 end
 
 function love.update(dt)
@@ -1196,6 +1267,32 @@ function love.update(dt)
 		end
 	end
 
+	-- Energy Blade: auto-swings as soon as the cooldown is ready (no target
+	-- needed) — right slash first, left slash after a brief delay.
+	energyBladeCooldown = energyBladeCooldown - dt
+
+	if energyBladePendingSlash then
+		energyBladePendingSlash.timer = energyBladePendingSlash.timer - dt
+		if energyBladePendingSlash.timer <= 0 then
+			energyBladeSlash(energyBladePendingSlash.side)
+			energyBladePendingSlash = nil
+		end
+	end
+
+	if energyBladeUnlocked and energyBladeCooldown <= 0 then
+		energyBladeSlash("right")
+		energyBladePendingSlash = { side = "left", timer = energyBladeSlashDelay }
+		energyBladeCooldown = energyBladeCooldownInterval
+	end
+
+	for i = #energyBladeSlashes, 1, -1 do
+		local s = energyBladeSlashes[i]
+		s.age = s.age + dt
+		if s.age >= s.duration then
+			swapRemove(energyBladeSlashes, i)
+		end
+	end
+
 	for i = #explosions, 1, -1 do
 		local ex = explosions[i]
 		ex.age = ex.age + dt
@@ -1283,6 +1380,8 @@ local function getUpgradeAccent(name)
 		return { 0.35, 0.72, 1.0 }
 	elseif name == "Vitality" then
 		return { 0.35, 0.92, 0.55 }
+	elseif name == "Energy Blade" then
+		return { 0.2, 1.0, 0.35 }
 	end
 	return { 0.62, 0.68, 0.78 } -- Pistol / default
 end
@@ -1298,6 +1397,8 @@ local function getWeaponIcon(name)
 		return "missiles"
 	elseif name == "Shield Wave" then
 		return "shield"
+	elseif name == "Energy Blade" then
+		return "blade"
 	end
 	return "pistol"
 end
@@ -1376,6 +1477,8 @@ local function getWeaponCooldown(name)
 		return math.max(missileCooldown, 0), missileSpawnInterval
 	elseif name == "Shield Wave" then
 		return math.max(shieldWaveCooldown, 0), getShieldWaveCooldown()
+	elseif name == "Energy Blade" then
+		return math.max(energyBladeCooldown, 0), energyBladeCooldownInterval
 	end
 	return 0, 1
 end
@@ -1525,6 +1628,10 @@ local function drawWeaponGlyph(icon, cx, cy, color)
 		love.graphics.circle("line", cx, cy, 7)
 		love.graphics.circle("line", cx, cy, 3.5)
 		love.graphics.setLineWidth(1)
+	elseif icon == "blade" then
+		love.graphics.setLineWidth(3)
+		love.graphics.arc("line", cx, cy, 8, -0.9, 0.9)
+		love.graphics.setLineWidth(1)
 	elseif icon == "heart" then
 		love.graphics.rectangle("fill", cx - 2, cy - 7, 4, 14, 1, 1)
 		love.graphics.rectangle("fill", cx - 7, cy - 2, 14, 4, 1, 1)
@@ -1610,6 +1717,15 @@ local function drawHUD()
 			level = up.level,
 			maxLevel = up.maxLevel,
 			stat = "PUSH " .. shieldWavePushbackForce .. "   ·   R " .. shieldWaveMaxRadius,
+		})
+	end
+	if energyBladeUnlocked then
+		local up = getUpgradeByName("Energy Blade")
+		table.insert(owned, {
+			name = "Energy Blade",
+			level = up.level,
+			maxLevel = up.maxLevel,
+			stat = "DMG " .. (energyBladeDamageBase + energyBladeLevel - 1) .. "   ·   MELEE",
 		})
 	end
 
@@ -2141,6 +2257,22 @@ function love.draw()
 		love.graphics.setColor(shieldWaveColor[1], shieldWaveColor[2], shieldWaveColor[3], alpha)
 		love.graphics.setLineWidth(shieldWaveLineWidth)
 		love.graphics.circle("line", screenX, screenY, wave.radius)
+		love.graphics.setLineWidth(1)
+	end
+
+	for _, s in ipairs(energyBladeSlashes) do
+		local progress = s.age / s.duration
+		local alpha = 1 - progress
+		local screenX = s.x - camera.x
+		local screenY = s.y - camera.y
+		local halfArc = energyBladeArc / 2
+		-- The wedge sweeps outward slightly as it fades for a sense of motion.
+		local r = energyBladeRange * (0.7 + 0.3 * progress)
+		love.graphics.setColor(energyBladeColor[1], energyBladeColor[2], energyBladeColor[3], alpha * 0.3)
+		love.graphics.arc("fill", screenX, screenY, r, s.facing - halfArc, s.facing + halfArc)
+		love.graphics.setColor(energyBladeColor[1], energyBladeColor[2], energyBladeColor[3], alpha)
+		love.graphics.setLineWidth(4)
+		love.graphics.arc("line", screenX, screenY, r, s.facing - halfArc, s.facing + halfArc)
 		love.graphics.setLineWidth(1)
 	end
 
