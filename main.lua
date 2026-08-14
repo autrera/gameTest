@@ -200,6 +200,7 @@ function love.load()
 	shieldWaveMaxRadius = 200
 	shieldWaveExpansionDuration = 1.0
 	shieldWavePushbackForce = 280
+	shieldWaveSpecialPushbackMultiplier = 0.5
 	shieldWavePushbackDuration = 0.35
 	shieldWaveColor = { 0.2, 0.6, 1.0 }
 	shieldWaveAlpha = 0.6
@@ -901,11 +902,12 @@ function love.update(dt)
 		if wave.age >= wave.duration then
 			swapRemove(shieldWaves, i)
 		else
-			-- The expanding ring reaches enemies as it grows; push normal/elite enemies
-			-- backward (away from the wave origin) once per wave. Special enemies are immune.
+			-- The expanding ring reaches enemies as it grows; push enemies
+			-- backward (away from the wave origin) once per wave. Special enemies
+			-- are pushed with reduced force.
 			local nearby = getNearbyEnemies(wave.x, wave.y, wave.radius + enemySize)
 			for _, enemy in ipairs(nearby) do
-				if not enemy.isSpecial and not wave.pushedEnemies[enemy] then
+				if not wave.pushedEnemies[enemy] then
 					local touchRadius = wave.radius + enemy.size / 2
 					if distSq(enemy.x, enemy.y, wave.x, wave.y) <= touchRadius * touchRadius then
 						wave.pushedEnemies[enemy] = true
@@ -913,8 +915,12 @@ function love.update(dt)
 						local dy = enemy.y - wave.y
 						local len = math.sqrt(dx * dx + dy * dy)
 						if len > 0 then
-							enemy.knockbackVx = (dx / len) * shieldWavePushbackForce
-							enemy.knockbackVy = (dy / len) * shieldWavePushbackForce
+							local force = shieldWavePushbackForce
+							if enemy.isSpecial then
+								force = force * shieldWaveSpecialPushbackMultiplier
+							end
+							enemy.knockbackVx = (dx / len) * force
+							enemy.knockbackVy = (dy / len) * force
 							enemy.knockbackTimer = shieldWavePushbackDuration
 						end
 					end
